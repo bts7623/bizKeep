@@ -474,6 +474,9 @@ class OcrParser {
   static bool _isFax(String l) => l.startsWith('f') || l == '팩스';
   static bool _isMobile(String l) => ['m', 'mobile', 'hp', 'h.p', 'h', 'c', 'cell', '휴대', '핸드폰'].contains(l);
 
+  /// 외부(원문 보기에서 필드 꽂기)용 공개 정규화.
+  static String normalizePhone(String s) => _normPhone(s);
+
   /// 010-1234-5678 / 02-555-0123 형태로 정규화. +82 → 0.
   static String _normPhone(String s) {
     var d = s.replaceAll(RegExp(r'[^0-9+]'), '');

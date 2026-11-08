@@ -40,7 +40,7 @@ final class VisionPlugin {
       guard let path = args["path"] as? String else { result(nil); return }
       let quad = args["quad"] as? [Double]
       queue.async {
-        let out = self.cropCard(path: path, enhance: (args["enhance"] as? Bool) ?? false, strength: (args["strength"] as? Double) ?? 1.0, quad: quad)
+        let out = self.cropCard(path: path, enhance: (args["enhance"] as? Bool) ?? false, strength: (args["strength"] as? Double) ?? 1.0, quad: quad, ocr: (args["ocr"] as? Bool) ?? false)
         DispatchQueue.main.async { result(out) }
       }
     case "recognizeText":
@@ -103,7 +103,7 @@ final class VisionPlugin {
     return true
   }
 
-  private func cropCard(path: String, enhance: Bool, strength: Double, quad: [Double]?) -> String? {
+  private func cropCard(path: String, enhance: Bool, strength: Double, quad: [Double]?, ocr: Bool) -> [String: Any]? {
     guard let ui = UIImage(contentsOfFile: path), let cg = ui.cgImage else { return nil }
     var ci = CIImage(cgImage: cg).oriented(forExifOrientation: Int32(ui.imageOrientation.exifValue))
     let ext = ci.extent
@@ -125,6 +125,9 @@ final class VisionPlugin {
     }
     // 사각형을 못 찾았으면 nil 을 돌려 Dart 가 가이드 프레임 영역으로라도 잘라내게 한다 (세로 원본이 그대로 저장되는 것 방지)
     if !cropped { return nil }
+    // OCR 은 질감 적용·축소 전 원본 해상도 크롭에서 (작은 연회색 글씨 보호)
+    var lines: [[Any]] = []
+    if ocr { lines = ocrHiRes(ci) }
     if enhance { ci = ScanKit.enhance(ci, strength: strength) }
     // 리사이즈
     let longest = max(ci.extent.width, ci.extent.height)
@@ -135,8 +138,56 @@ final class VisionPlugin {
     guard let out = ciContext.createCGImage(ci, from: ci.extent) else { return nil }
     guard let data = UIImage(cgImage: out).jpegData(compressionQuality: 0.85) else { return nil }
     do { try data.write(to: URL(fileURLWithPath: path), options: .atomic) } catch { return nil }
-    return path
+    return ["path": path, "lines": lines]
   }
+
+  // MARK: - 고해상도 2패스 OCR
+  /// 전체(긴 변 ≤3000px) 1패스 + 하단 절반 2배 확대 1패스. 확대 패스에서 새로 읽힌 줄은 추가, 같은 자리의 줄은 영숫자가 더 많은 쪽으로.
+  private func ocrHiRes(_ src: CIImage) -> [[Any]] {
+    var ci = src
+    let longest = max(ci.extent.width, ci.extent.height)
+    if longest > 3000 { let s = 3000 / longest; ci = ci.transformed(by: CGAffineTransform(scaleX: s, y: s)) }
+    guard let full = ciContext.createCGImage(ci, from: ci.extent) else { return [] }
+    var result = recognize(full).map { (text: $0.0, box: $0.1) } // box: 좌상단 원점 정규화
+    // 하단 절반 확대 패스
+    let e = ci.extent
+    let bottom = CGRect(x: e.minX, y: e.minY, width: e.width, height: e.height * 0.5)
+    let zoomed = ci.cropped(to: bottom).transformed(by: CGAffineTransform(scaleX: 2, y: 2))
+    if let z = ciContext.createCGImage(zoomed, from: zoomed.extent) {
+      for (text, b) in recognize(z) {
+        // 확대 이미지 좌표(좌상단 원점, 하단 절반 기준) → 전체 이미지 좌표
+        let mapped = CGRect(x: b.minX, y: 0.5 + b.minY * 0.5, width: b.width, height: b.height * 0.5)
+        if let i = result.firstIndex(where: { overlap($0.box, mapped) > 0.3 }) {
+          if alnum(text) > alnum(result[i].text) { result[i] = (text, mapped) }
+        } else {
+          result.append((text, mapped))
+        }
+      }
+    }
+    return result.map { [$0.text, Double($0.box.minX), Double($0.box.minY), Double($0.box.width), Double($0.box.height)] }
+  }
+
+  private func recognize(_ cg: CGImage) -> [(String, CGRect)] {
+    let req = VNRecognizeTextRequest()
+    req.recognitionLevel = .accurate
+    req.usesLanguageCorrection = false
+    req.recognitionLanguages = ["ko-KR", "en-US"]
+    let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+    do { try handler.perform([req]) } catch { return [] }
+    return (req.results ?? []).compactMap { o in
+      guard let c = o.topCandidates(1).first else { return nil }
+      let b = o.boundingBox
+      return (c.string, CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height))
+    }
+  }
+
+  private func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
+    let i = a.intersection(b)
+    if i.isNull || i.isEmpty { return 0 }
+    return i.width * i.height / min(a.width * a.height, b.width * b.height)
+  }
+
+  private func alnum(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
 
   private func detectOnImage(_ ci: CIImage) -> VNRectangleObservation? {
     let req = VNDetectRectanglesRequest()

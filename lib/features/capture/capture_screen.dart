@@ -182,7 +182,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> with WidgetsBindi
       final front = '${dir.path}/${id}_front.jpg';
       await File(srcPath).copy(front);
       final scanLook = ref.read(scanLookProvider);
-      final cropped = await Vision.cropCard(front, quad, enhance: scanLook);
+      final cropped = await Vision.cropCard(front, quad, enhance: scanLook, ocr: !widget.mine);
       SavedImages saved;
       if (cropped != null) {
         saved = await ImageIo.makeThumb(front, '${dir.path}/${id}_thumb.jpg');
@@ -202,8 +202,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> with WidgetsBindi
         return;
       }
 
-      // 2) OCR (네이티브, ~0.3s)
-      final ocrLines = await Vision.recognizeLines(saved.front);
+      // 2) OCR — 자르기 단계에서 원본 해상도 2패스로 이미 읽었으면 그걸 사용, 아니면 저장본으로
+      final ocrLines = (cropped != null && cropped.lines.isNotEmpty) ? cropped.lines : await Vision.recognizeLines(saved.front);
       final ocrText = OcrLine.mergeRows(ocrLines).map((l) => l.text).join('\n');
       final parsed = const OcrParser().parseLines(ocrLines);
 

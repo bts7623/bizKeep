@@ -20,6 +20,12 @@ class CardQuad {
       (cx - o.cx).abs() < tol && (cy - o.cy).abs() < tol && (w - o.w).abs() < tol * 1.5 && (h - o.h).abs() < tol * 1.5;
 }
 
+class CropResult {
+  const CropResult(this.path, this.lines);
+  final String path;
+  final List<OcrLine> lines; // ocr 요청 시에만 채워짐
+}
+
 /// 플랫폼 비전 엔진. iOS: Apple Vision (ios/Runner/VisionPlugin.swift). Android: 2단계-B에서 ML Kit Kotlin 채널.
 abstract final class Vision {
   static const _ch = MethodChannel('bizkeep/vision');
@@ -38,9 +44,21 @@ abstract final class Vision {
   }
 
   /// 촬영 사진을 명함 영역으로 원근 보정 크롭 (같은 경로 덮어씀). 실패 시 null.
-  static Future<String?> cropCard(String path, CardQuad? q, {bool enhance = false}) async {
+  /// 자르기(+스캔 질감). ocr=true 면 축소·질감 적용 전 원본 해상도에서 2패스 OCR 한 줄 목록도 함께 돌려준다.
+  static Future<CropResult?> cropCard(String path, CardQuad? q, {bool enhance = false, bool ocr = false}) async {
     if (!supported) return null;
-    return _ch.invokeMethod<String>('cropCard', {'path': path, 'quad': q?.pts, 'enhance': enhance, 'strength': 1.0});
+    final r = await _ch.invokeMethod<Map<Object?, Object?>>('cropCard', {'path': path, 'quad': q?.pts, 'enhance': enhance, 'strength': 1.0, 'ocr': ocr});
+    if (r == null) return null;
+    return CropResult(r['path'] as String, _toLines(r['lines'] as List<Object?>?));
+  }
+
+  static List<OcrLine> _toLines(List<Object?>? r) {
+    if (r == null) return const [];
+    return [
+      for (final e in r.whereType<List<Object?>>())
+        if (e.length >= 5)
+          OcrLine(e[0] as String, x: (e[1] as num).toDouble(), y: (e[2] as num).toDouble(), w: (e[3] as num).toDouble(), h: (e[4] as num).toDouble()),
+    ];
   }
 
   /// 저장된 이미지에 스캔 질감(조명 평탄화·종이 톤·샤픈)만 적용해 같은 경로에 덮어씀.
@@ -57,13 +75,7 @@ abstract final class Vision {
   /// 줄별 텍스트 + 위치·크기 (좌상단 원점, 0~1). 파서가 같은 행 합치기·글자 크기 단서로 사용.
   static Future<List<OcrLine>> recognizeLines(String path) async {
     if (!supported) return const [];
-    final r = await _ch.invokeMethod<List<Object?>>('recognizeLines', {'path': path});
-    if (r == null) return const [];
-    return [
-      for (final e in r.whereType<List<Object?>>())
-        if (e.length >= 5)
-          OcrLine(e[0] as String, x: (e[1] as num).toDouble(), y: (e[2] as num).toDouble(), w: (e[3] as num).toDouble(), h: (e[4] as num).toDouble()),
-    ];
+    return _toLines(await _ch.invokeMethod<List<Object?>>('recognizeLines', {'path': path}));
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/actions.dart';
 import '../../core/image_paths.dart';
 import '../../core/phone_book.dart';
+import 'ocr_raw_sheet.dart';
 import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../data/contact_repo.dart';
@@ -158,6 +159,16 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                     FieldRow(label: '웹', value: contact.website, last: true, onTap: contact.website.isEmpty ? null : () => Act.web(contact.website)),
                   ]),
                 ),
+                if (contact.ocrRaw.trim().isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => OcrRawSheet.show(context, contact),
+                      style: TextButton.styleFrom(foregroundColor: C.inkFaint, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10)),
+                      icon: const Icon(Icons.text_snippet_outlined, size: 16),
+                      label: const Text('OCR 원문', style: TextStyle(fontSize: 13)),
+                    ),
+                  ),
               ],
             ),
           ),
