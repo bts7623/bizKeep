@@ -284,6 +284,28 @@ M.P 010-2639-5980  E-mail gheh719@naver.com
     expect(c.email, 'gheh719@naver.com');
   });
 
+  test('로고(E2Z)와 띄어쓴 이름이 같은 행, 본사 주소 줄에 T/F 번호가 붙은 경우', () {
+    final c = p.parseLines([
+      OcrLine('E2Z', x: 0.08, y: 0.18, w: 0.22, h: 0.12),
+      OcrLine('이 재 혁', x: 0.52, y: 0.20, w: 0.30, h: 0.08),
+      OcrLine('R&D센터/소프트웨어팀/과장', x: 0.52, y: 0.31, w: 0.35, h: 0.03),
+      OcrLine('Mobile. 010.6622.9850', x: 0.52, y: 0.42, w: 0.35, h: 0.04),
+      OcrLine('Email. ljh231@e2z.co.kr', x: 0.52, y: 0.48, w: 0.35, h: 0.04),
+      OcrLine('본사 | 제주첨단과학기술단지 첨단로8길 34  T.064.723.8446  F.064.726.8446', x: 0.02, y: 0.70, w: 0.96, h: 0.03),
+      OcrLine('대전지사 | 대전광역시 서구 대덕대로 246(둔산동) 넥서스밸리 B동 710호', x: 0.02, y: 0.75, w: 0.9, h: 0.03),
+      OcrLine('광주지사 | 광주광역시 서구 치평동 1210-3 센트럴시티오피스텔 1204호', x: 0.02, y: 0.80, w: 0.9, h: 0.03),
+    ]);
+    expect(c.name, '이재혁');
+    expect(c.company, 'E2Z');
+    expect(c.title, '과장');
+    expect(c.department, 'R&D센터 / 소프트웨어팀');
+    expect(c.phoneMobile, '010-6622-9850');
+    expect(c.phoneOffice, '064-723-8446');
+    expect(c.fax, '064-726-8446');
+    expect(c.email, 'ljh231@e2z.co.kr');
+    expect(c.address, '제주첨단과학기술단지 첨단로8길 34');
+  });
+
   test('좌표가 있으면 같은 행 조각을 합치고 큰 글자를 이름으로', () {
     final c = p.parseLines([
       OcrLine('한국노총 공공연맹', x: 0.3, y: 0.10, w: 0.3, h: 0.04),

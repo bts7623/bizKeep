@@ -48,7 +48,8 @@ class OcrLine {
       if (row != null) {
         final r = row.last;
         final rcy = r.y + r.h / 2;
-        if ((cy - rcy).abs() < (l.h < r.h ? l.h : r.h) * 0.6) {
+        final gap = l.x - (r.x + r.w);
+        if ((cy - rcy).abs() < (l.h < r.h ? l.h : r.h) * 0.6 && gap < 0.15) {
           row.add(l);
           continue;
         }
@@ -198,7 +199,13 @@ class OcrParser {
         if (aIdx >= 0 && _addressRe.hasMatch(segments[aIdx])) {
           residue[i] = segments[aIdx].trim();
         } else {
-          consumed[i] = true;
+          // 라벨 없이 "본사 | 제주… 첨단로8길 34  T.064… F.064…" 처럼 주소와 번호가 한 줄이면 번호만 떼고 주소는 남긴다
+          final stripped = segments.where((s) => !_phoneRe.hasMatch(s)).join(' ').trim();
+          if (_addressRe.hasMatch(stripped)) {
+            residue[i] = stripped;
+          } else {
+            consumed[i] = true;
+          }
         }
       }
     }
@@ -208,7 +215,7 @@ class OcrParser {
       if (consumed[i]) continue;
       final l = residue[i];
       if (_addressRe.firstMatch(l) == null || card.address.isNotEmpty || _companyRe.hasMatch(l)) continue;
-      card.address = l.replaceFirst(_addressLabel, '').trim();
+      card.address = l.replaceFirst(_addressLabel, '').replaceFirst(RegExp(r'^[가-힣A-Za-z0-9.,]{2,14}\s*[|ㅣ丨:]\s*'), '').trim();
       consumed[i] = true;
       if (i + 1 < lines.length && !consumed[i + 1] && _addressCont.hasMatch(residue[i + 1]) && !_phoneRe.hasMatch(residue[i + 1])) {
         card.address = '${card.address} ${residue[i + 1].trim()}';
@@ -425,8 +432,9 @@ class OcrParser {
     if (tokens.isEmpty) return null;
     final hangul = tokens.where((t) => _hangulTok.hasMatch(t)).toList();
     if (hangul.isEmpty || hangul.length != tokens.where((t) => RegExp('[가-힣]').hasMatch(t)).length) return null;
-    // 나머지 토큰은 로마자 이름·로고 기호 등 — 숫자가 섞이면 이름 줄이 아님
-    if (!tokens.every((t) => _hangulTok.hasMatch(t) || !RegExp(r'[가-힣0-9]').hasMatch(t))) return null;
+    // 나머지 토큰은 로마자 이름·로고 기호 등 — 한글이 섞이거나 숫자가 3자리 이상 이어지면(전화·번지) 이름 줄이 아님.
+    // "E2Z", "3M" 같은 짧은 로고 토큰은 허용.
+    if (!tokens.every((t) => _hangulTok.hasMatch(t) || (!RegExp('[가-힣]').hasMatch(t) && !RegExp(r'\d{3,}').hasMatch(t) && (!RegExp(r'\d').hasMatch(t) || t.length <= 6)))) return null;
     final joined = hangul.join();
     if (joined.length < 2 || joined.length > 4) return null;
     if (_looksLikeOrg(joined) || _titleOf(joined, en: false) != null) return null;
