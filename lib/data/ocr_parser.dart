@@ -215,7 +215,7 @@ class OcrParser {
       if (consumed[i]) continue;
       final l = residue[i];
       if (_addressRe.firstMatch(l) == null || card.address.isNotEmpty || _companyRe.hasMatch(l)) continue;
-      card.address = l.replaceFirst(_addressLabel, '').replaceFirst(RegExp(r'^[가-힣A-Za-z0-9.,]{2,14}\s*[|ㅣ丨:]\s*'), '').trim();
+      card.address = l.replaceFirst(_addressLabel, '').replaceFirst(RegExp(r'^[가-힣A-Za-z0-9.,]{2,14}\s*[|ㅣ丨:/]\s*'), '').trim();
       consumed[i] = true;
       if (i + 1 < lines.length && !consumed[i + 1] && _addressCont.hasMatch(residue[i + 1]) && !_phoneRe.hasMatch(residue[i + 1])) {
         card.address = '${card.address} ${residue[i + 1].trim()}';
