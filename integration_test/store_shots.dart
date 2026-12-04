@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 /// 앱스토어 스크린샷용 (가상의 회사·인물만 사용). iPhone 18 Pro Max(6.9", 1320×2868) 시뮬레이터에서:
-/// flutter drive --driver=test_driver/integration_test.dart --target=integration_test/store_shots.dart -d <UDID>
+/// flutter drive --driver=test_driver/integration_test.dart --target=integration_test/store_shots.dart -d `<UDID>`
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -42,6 +42,7 @@ void main() {
   }
 
   testWidgets('store screenshots', (t) async {
+    await ImagePaths.init();
     final container = ProviderContainer();
     final repo = container.read(repoProvider);
     for (final c in await repo.db.select(repo.db.contacts).get()) {
@@ -97,7 +98,10 @@ void main() {
     // 회사순 트리
     await t.tap(find.text('회사순'));
     await t.pumpAndSettle();
-    await t.tap(find.text('하늘정보기술').first);
+    await t.scrollUntilVisible(find.text('푸른네트웍스'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('푸른네트웍스'));
+    await t.pumpAndSettle();
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 1500));
     await shot(t, 'store_04_company');
     await t.tap(find.text('최근 등록'));
     await t.pumpAndSettle();
