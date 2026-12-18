@@ -54,3 +54,6 @@ tools/*.tgz
 tools/push.sh
 build/dd/
 test/fixtures/cards/
+
+tools/AuthKey_*.p8
+tools/asc_key.json
