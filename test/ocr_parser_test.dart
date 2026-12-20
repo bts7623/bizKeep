@@ -306,6 +306,29 @@ M.P 010-2639-5980  E-mail gheh719@naver.com
     expect(c.address, '제주첨단과학기술단지 첨단로8길 34');
   });
 
+  test('+ 없이 국가번호 82로 시작하는 번호 (M/T/F/E/W 세로 라벨, 영문 주소 줄)', () {
+    final c = p.parse('''
+학교안전공제중앙회
+School Safety and Insurance Federation
+김가희 사원 | 기획총괄실 법무담당관
+Kim Ga Hee Staff | Planning General Office
+M 82-10-2983-4655
+T 82-2-6410-5023
+F 82-2-793-5016 서울특별시 영등포구 국회대로74길 4
+E kgh@ssif.or.kr KCE타워 7, 8층 (우 07238)
+W www.ssif.or.kr 4, Gukhoe-daero 74-gil, Yeongdeungpo-gu,
+Seoul 07238, Rep. of Korea
+''');
+    expect(c.name, '김가희');
+    expect(c.company, '학교안전공제중앙회');
+    expect(c.phoneMobile, '010-2983-4655');
+    expect(c.phoneOffice, '02-6410-5023');
+    expect(c.fax, '02-793-5016');
+    expect(c.email, 'kgh@ssif.or.kr');
+    expect(c.address, startsWith('서울특별시 영등포구 국회대로74길 4'));
+    expect(c.address, isNot(contains('82-2')));
+  });
+
   test('좌표가 있으면 같은 행 조각을 합치고 큰 글자를 이름으로', () {
     final c = p.parseLines([
       OcrLine('한국노총 공공연맹', x: 0.3, y: 0.10, w: 0.3, h: 0.04),

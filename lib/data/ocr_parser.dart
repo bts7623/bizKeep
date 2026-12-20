@@ -92,8 +92,8 @@ class OcrParser {
 
   static final _emailRe = RegExp(r'[\w.+\-]+@[\w\-]+(\.[\w\-]+)+', caseSensitive: false);
   static final _urlRe = RegExp(r'(https?://)?(www\.)[\w\-]+(\.[\w\-]+)+(/\S*)?|[\w\-]+\.(co\.kr|com|net|org|kr|io|go\.kr|or\.kr|ac\.kr)(/\S*)?', caseSensitive: false);
-  static final _phoneRe = RegExp(r'(\+82[\s\-]?\d{1,2}|0\d{1,2})[\s\-.)]?\d{3,4}[\s\-.]?\d{4}|1[5-9]\d{2}[\s\-.]?\d{4}');
-  static final _mobilePrefix = RegExp(r'^(\+82[\s\-]?1[016789]|01[016789])');
+  static final _phoneRe = RegExp(r'(\+?82[\s\-]?\(?0?\)?\d{1,2}|0\d{1,2})[\s\-.)]?\d{3,4}[\s\-.]?\d{4}|1[5-9]\d{2}[\s\-.]?\d{4}');
+  static final _mobilePrefix = RegExp(r'^(\+?82[\s\-]?\(?0?\)?1[016789]|01[016789])');
   static final _labelRe = RegExp(r'^\s*(hp|h\.?p|mobile|m|h|cell|c|휴대|핸드폰|tel|t|phone|p|전화|office|o|fax|f|팩스|e-?mail|e|이메일|web|w|www|a|addr|address|주\s*소)\s*[:.]?\s*', caseSensitive: false);
   static final _segmentRe = RegExp(r'(?=(?:^|\s)(?:[TFMHCEOWPA]\.?|Tel|Fax|Mobile|Phone|H\.?P|휴대|전화|팩스)\s*[:.]?\s*)', caseSensitive: false);
   /// 시·도로 시작하고 번지(로/길/동 + 숫자)까지 있거나, 우편번호(5자리)로 시작하는 줄만 주소. ("서울교통공사…" 같은 기관명 오인 방지)
@@ -200,7 +200,12 @@ class OcrParser {
           residue[i] = segments[aIdx].trim();
         } else {
           // 라벨 없이 "본사 | 제주… 첨단로8길 34  T.064… F.064…" 처럼 주소와 번호가 한 줄이면 번호만 떼고 주소는 남긴다
-          final stripped = segments.where((s) => !_phoneRe.hasMatch(s)).join(' ').trim();
+          // 번호가 든 조각도 라벨·번호만 떼고 나머지(주소 꼬리)는 살린다: "F 82-2-793-5016 서울특별시 …"
+          final stripped = segments
+              .map((s) => _phoneRe.hasMatch(s) ? s.replaceFirst(_labelRe, '').replaceAll(_phoneRe, '') : s)
+              .join(' ')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
           if (_addressRe.hasMatch(stripped)) {
             residue[i] = stripped;
           } else {
@@ -490,6 +495,9 @@ class OcrParser {
     var d = s.replaceAll(RegExp(r'[^0-9+]'), '');
     if (d.startsWith('+82')) d = '0${d.substring(3)}';
     d = d.replaceAll('+', '');
+    // 국가번호를 + 없이 쓴 경우 (82-10-…, 82-2-…, 82(0)2-…) → 0 접두
+    if (d.startsWith('820')) d = d.substring(2);
+    else if (d.startsWith('82') && d.length >= 10) d = '0${d.substring(2)}';
     if (d.startsWith('02')) {
       if (d.length == 9) return '02-${d.substring(2, 5)}-${d.substring(5)}';
       if (d.length == 10) return '02-${d.substring(2, 6)}-${d.substring(6)}';
